@@ -516,7 +516,19 @@ public class UrlSessionDelegate : NSObject, URLSessionDelegate, URLSessionDownlo
         if UrlSessionDelegate.urlSession != nil {
             return
         }
-        let config = URLSessionConfiguration.background(withIdentifier: UrlSessionDelegate.sessionIdentifier)
+        // PATCHED for iptv_guard: switched from .background to .default
+        // because Apple defers HTTP downloads (non-HTTPS) on background
+        // URLSession indefinitely under iOS 14+ discretionary policy,
+        // leaving tasks stuck in "enqueued" without ever firing. Most
+        // Xtream providers serve HTTP-only and this is non-negotiable.
+        // Trade-off: app must stay foreground for downloads to progress
+        // (iOS suspends URLSession.default when app backgrounds). The
+        // app warns the user about this trade-off at enqueue time and
+        // shows a persistent banner in My Downloads while downloads
+        // are active. Long-term solution: backend proxy that re-serves
+        // upstream HTTP content over HTTPS so URLSession.background
+        // works again.
+        let config = URLSessionConfiguration.default
         let defaults = UserDefaults.standard
         let storedTimeoutIntervalForResource = defaults.double(forKey: BDPlugin.keyConfigResourceTimeout) // seconds
         let timeOutIntervalForResource = storedTimeoutIntervalForResource > 0 ? storedTimeoutIntervalForResource : BDPlugin.defaultResourceTimeout
